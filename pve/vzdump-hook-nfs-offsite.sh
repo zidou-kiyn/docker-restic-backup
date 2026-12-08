@@ -21,6 +21,7 @@ OFFSITE_LIST="/run/vzdump-offsite.list"
 [ -r /etc/vzdump-hook.conf ] && . /etc/vzdump-hook.conf
 
 PHASE="${1:-}"
+VMID="${3:-}"
 notify() { [ -x "$NOTIFY" ] && "$NOTIFY" "$@" || true; }
 
 case "$PHASE" in
@@ -36,7 +37,11 @@ case "$PHASE" in
   backup-end)
     # 只记录写进 NFS 的归档（手动备份到 local 等其他存储不推云端）
     if [ -n "${TARGET:-}" ] && [ -f "$TARGET" ] && [[ "$TARGET" == "$NFS_MOUNT"/* ]]; then
-      printf '%s\t%s\t%s\n' "$(basename "$TARGET")" "$(stat -c %s "$TARGET")" "${VMID:-?}" >> "$OFFSITE_LIST"
+      if [[ ! "$VMID" =~ ^[0-9]+$ ]]; then
+        echo "ERROR: missing or invalid vzdump VMID argument" >&2
+        exit 1
+      fi
+      printf '%s\t%s\t%s\n' "$(basename "$TARGET")" "$(stat -c %s "$TARGET")" "$VMID" >> "$OFFSITE_LIST"
       echo "HOOK: recorded $(basename "$TARGET") for offsite copy"
     fi
     ;;
